@@ -185,6 +185,46 @@
             box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -6px rgba(15, 23, 42, 0.04);
         }
 
+        /* Light Theme Player Scoreboard Cards */
+        body.light-theme #cardPlayerA,
+        body.light-theme #cardPlayerB {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.05) !important;
+            opacity: 0.85;
+        }
+
+        body.light-theme #cardPlayerA[data-active="true"] {
+            background-color: #ffffff !important;
+            border-color: #06b6d4 !important;
+            box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.2), 0 4px 10px -6px rgba(6, 182, 212, 0.12) !important;
+            opacity: 1 !important;
+        }
+
+        body.light-theme #cardPlayerB[data-active="true"] {
+            background-color: #ffffff !important;
+            border-color: #f59e0b !important;
+            box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.2), 0 4px 10px -6px rgba(245, 158, 11, 0.12) !important;
+            opacity: 1 !important;
+        }
+
+        body.light-theme #namePlayerA,
+        body.light-theme #namePlayerB {
+            color: #0f172a !important;
+        }
+
+        body.light-theme #badgePlayerA {
+            background-color: rgba(6, 182, 212, 0.14) !important;
+            border-color: rgba(6, 182, 212, 0.4) !important;
+            color: #0e7490 !important;
+        }
+
+        body.light-theme #badgePlayerB {
+            background-color: rgba(245, 158, 11, 0.16) !important;
+            border-color: rgba(245, 158, 11, 0.45) !important;
+            color: #b45309 !important;
+        }
+
         body.light-theme #headerLogoInner {
             background-color: #ffffff;
         }
@@ -1431,13 +1471,25 @@
                 }
 
                 if (isPlayerA) {
-                    if (el.cardPlayerA) el.cardPlayerA.className = 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-cyan-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(6,182,212,0.22)]';
-                    if (el.cardPlayerB) el.cardPlayerB.className = 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-3 sm:p-4 transition-all duration-300 opacity-75';
+                    if (el.cardPlayerA) {
+                        el.cardPlayerA.dataset.active = 'true';
+                        el.cardPlayerA.className = 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-cyan-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(6,182,212,0.22)]';
+                    }
+                    if (el.cardPlayerB) {
+                        el.cardPlayerB.dataset.active = 'false';
+                        el.cardPlayerB.className = 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-3 sm:p-4 transition-all duration-300 opacity-75';
+                    }
                     if (el.badgePlayerA) el.badgePlayerA.classList.remove('hidden');
                     if (el.badgePlayerB) el.badgePlayerB.classList.add('hidden');
                 } else {
-                    if (el.cardPlayerB) el.cardPlayerB.className = 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-amber-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(245,158,11,0.22)]';
-                    if (el.cardPlayerA) el.cardPlayerA.className = 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-3 sm:p-4 transition-all duration-300 opacity-75';
+                    if (el.cardPlayerB) {
+                        el.cardPlayerB.dataset.active = 'true';
+                        el.cardPlayerB.className = 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-amber-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(245,158,11,0.22)]';
+                    }
+                    if (el.cardPlayerA) {
+                        el.cardPlayerA.dataset.active = 'false';
+                        el.cardPlayerA.className = 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-3 sm:p-4 transition-all duration-300 opacity-75';
+                    }
                     if (el.badgePlayerB) el.badgePlayerB.classList.remove('hidden');
                     if (el.badgePlayerA) el.badgePlayerA.classList.add('hidden');
                 }
