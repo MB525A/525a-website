@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Push the Clock — 2-Player Blind Timing Game</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#07090e',
+                            900: '#0d111a',
+                            850: '#131926',
+                            800: '#1a2234',
+                            700: '#27334d',
+                        },
+                        playerA: {
+                            DEFAULT: '#06b6d4',
+                            light: '#22d3ee',
+                            dark: '#0891b2',
+                            glow: 'rgba(6, 182, 212, 0.35)'
+                        },
+                        playerB: {
+                            DEFAULT: '#f59e0b',
+                            light: '#fbbf24',
+                            dark: '#d97706',
+                            glow: 'rgba(245, 158, 11, 0.35)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* ==========================================
+           BASE & DARK STUDIO THEME
+           ========================================== */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #07090e;
+            color: #f8fafc;
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.07) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.07) 0%, transparent 45%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Active Player Ambient Glow (Dark Mode) */
+        body.theme-A {
+            background-image:
+                radial-gradient(circle at 50% 42%, rgba(6, 182, 212, 0.14) 0%, transparent 58%),
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 45%);
+        }
+
+        body.theme-B {
+            background-image:
+                radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.14) 0%, transparent 58%),
+                radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.08) 0%, transparent 45%);
+        }
+
+        /* Tactile Keycap Badge */
+        .keycap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.15rem 0.55rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            border-radius: 0.45rem;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            text-transform: uppercase;
+        }
+
+        /* Tactile Arcade Buttons */
+        .arcade-btn {
+            transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s ease, filter 0.15s ease;
+        }
+
+        .arcade-btn:hover:not(:disabled) {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        .arcade-btn:active:not(:disabled) {
+            transform: translateY(2px) scale(0.985);
+        }
+
+        .arcade-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* GPU-Accelerated Morphing Base for Randomized JS Animations */
+        .running-orb {
+            will-change: transform, border-radius;
+        }
+
+        /* Score Pop Animation */
+        @keyframes scorePop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.38); }
+            100% { transform: scale(1); }
+        }
+
+        .score-pop {
+            animation: scorePop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Clean Number Input Spinners */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+
+        /* ==========================================
+           COHESIVE LIGHT THEME OVERRIDES (body.light-theme)
+           ========================================== */
+        body.light-theme {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.12) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.12) 0%, transparent 45%);
+        }
+
+        body.light-theme.theme-A {
+            background-image:
+                radial-gradient(circle at 50% 42%, rgba(6, 182, 212, 0.16) 0%, transparent 58%),
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.12) 0%, transparent 45%);
+        }
+
+        body.light-theme.theme-B {
+            background-image:
+                radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.16) 0%, transparent 58%),
+                radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.12) 0%, transparent 45%);
+        }
+
+        /* Elevated White Cards & Containers */
+        body.light-theme header,
+        body.light-theme #settingsCard,
+        body.light-theme #stageCard,
+        body.light-theme footer,
+        body.light-theme #resetModalCard {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-color: #cbd5e1;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -6px rgba(15, 23, 42, 0.04);
+        }
+
+        body.light-theme #headerLogoInner {
+            background-color: #ffffff;
+        }
+
+        body.light-theme #headerLogoIcon {
+            color: #0f172a;
+        }
+
+        body.light-theme #headerBadge {
+            background-color: #f1f5f9;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+
+        /* Header Icon & Reset Buttons */
+        body.light-theme #themeBtn,
+        body.light-theme #muteBtn {
+            background-color: #f8fafc;
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+
+        body.light-theme #themeBtn:hover,
+        body.light-theme #muteBtn:hover {
+            background-color: #e2e8f0;
+        }
+
+        body.light-theme #resetBtn {
+            background-color: rgba(225, 29, 72, 0.09);
+            border-color: rgba(225, 29, 72, 0.35);
+            color: #be123c;
+        }
+
+        body.light-theme #resetBtn:hover {
+            background-color: rgba(225, 29, 72, 0.16);
+        }
+
+        /* Typography Hierarchy */
+        body.light-theme .text-white {
+            color: #0f172a !important;
+        }
+
+        body.light-theme .text-slate-200 {
+            color: #1e293b !important;
+        }
+
+        body.light-theme .text-slate-300 {
+            color: #334155 !important;
+        }
+
+        body.light-theme .text-slate-400 {
+            color: #475569 !important;
+        }
+
+        body.light-theme .text-slate-500 {
+            color: #64748b !important;
+        }
+
+        /* Preserve explicit white text on solid dark/colored CTA buttons */
+        body.light-theme #revealBtn,
+        body.light-theme #nextRoundBtn,
+        body.light-theme #confirmResetBtn {
+            color: #ffffff !important;
+        }
+
+        /* Inset Wells & Inputs */
+        body.light-theme #targetTimeInput,
+        body.light-theme #readyCircle,
+        body.light-theme #decisionCircle,
+        body.light-theme .telemetry-card,
+        body.light-theme #progressTrack {
+            background-color: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        body.light-theme #namePlayerA:focus,
+        body.light-theme #namePlayerB:focus {
+            background-color: #f1f5f9;
+        }
+
+        body.light-theme #segmentBadge {
+            background-color: #e2e8f0;
+            color: #334155;
+        }
+
+        body.light-theme #settingsDivider,
+        body.light-theme #rulesContent {
+            border-color: #e2e8f0;
+        }
+
+        /* High-Contrast Player & Semantic Accents in Light Mode */
+        body.light-theme .text-cyan-400,
+        body.light-theme .text-cyan-300 {
+            color: #0891b2 !important;
+        }
+
+        body.light-theme .text-amber-400,
+        body.light-theme .text-amber-300 {
+            color: #d97706 !important;
+        }
+
+        body.light-theme .text-emerald-400,
+        body.light-theme .text-emerald-300 {
+            color: #059669 !important;
+        }
+
+        body.light-theme .text-rose-400,
+        body.light-theme .text-rose-300 {
+            color: #e11d48 !important;
+        }
+
+        /* Tactile Keycap Badges in Light Mode */
+        body.light-theme .keycap {
+            background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+            border-color: #94a3b8;
+            color: #0f172a !important;
+            box-shadow: 0 2px 0 #cbd5e1, inset 0 1px 0 #ffffff;
+        }
+
+        body.light-theme #primarySpaceBtn .keycap,
+        body.light-theme #continueTimerBtn .keycap {
+            background: rgba(15, 23, 42, 0.12) !important;
+            border-color: rgba(15, 23, 42, 0.25) !important;
+            color: #0f172a !important;
+            box-shadow: none;
+        }
+
+        body.light-theme #revealBtn .keycap,
+        body.light-theme #nextRoundBtn .keycap {
+            background: rgba(0, 0, 0, 0.22) !important;
+            border-color: rgba(255, 255, 255, 0.35) !important;
+            color: #ffffff !important;
+            box-shadow: none;
+        }
+
+        body.light-theme #cancelResetBtn {
+            background-color: #e2e8f0;
+            color: #1e293b;
+        }
+
+        body.light-theme #cancelResetBtn:hover {
+            background-color: #cbd5e1;
+        }
+    </style>
+</head>
+<body class="theme-A flex flex-col justify-between p-3 sm:p-5 md:p-6">
+
+    <!-- Main Container -->
+    <div class="w-full max-w-4xl mx-auto flex flex-col gap-4 sm:gap-5">
+
+        <!-- TOP HEADER: Title, Theme Toggle, Audio Mute & Reset Controls -->
+        <header class="flex flex-wrap items-center justify-between gap-3 bg-studio-900/90 backdrop-blur-md border border-slate-800/90 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 shadow-xl transition-colors duration-300">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-amber-500 p-[2px] shadow-lg shrink-0">
+                    <div id="headerLogoInner" class="w-full h-full bg-studio-950 rounded-[10px] flex items-center justify-center transition-colors duration-300">
+                        <svg id="headerLogoIcon" class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="12" cy="13" r="8"></circle>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4l2.5 2.5M9 2h6M12 2v3"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-black tracking-tight text-white">PUSH THE CLOCK</h1>
+                        <span id="headerBadge" class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">2P Blind Timer</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Closest to target without going over</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Light / Dark Theme Toggle -->
+                <button id="themeBtn" type="button" title="Toggle Light / Dark Theme" aria-label="Toggle Light / Dark Theme"
+                    class="arcade-btn flex items-center justify-center w-10 h-10 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700/80 text-slate-200">
+                    <!-- Sun Icon (shown in Dark mode to switch to Light) -->
+                    <svg id="sunIcon" class="w-5 h-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                    </svg>
+                    <!-- Moon Icon (shown in Light mode to switch to Dark) -->
+                    <svg id="moonIcon" class="w-5 h-5 text-slate-700 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                </button>
+
+                <!-- Sound Toggle -->
+                <button id="muteBtn" type="button" title="Toggle Sound Effects" aria-label="Toggle Sound Effects"
+                    class="arcade-btn flex items-center justify-center w-10 h-10 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700/80 text-slate-200">
+                    <svg id="soundOnIcon" class="w-5 h-5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+                    </svg>
+                    <svg id="soundOffIcon" class="w-5 h-5 text-slate-500 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+                    </svg>
+                </button>
+
+                <!-- Reset Game Button -->
+                <button id="resetBtn" type="button"
+                    class="arcade-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs sm:text-sm font-bold tracking-wide">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>Reset Game</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- SCOREBOARD & MATCH SETTINGS -->
+        <section class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+
+            <!-- Player A Card -->
+            <div id="cardPlayerA" class="md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/90 border-2 border-cyan-500/70 p-4 transition-all duration-300 shadow-[0_0_25px_rgba(6,182,212,0.15)]">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee] shrink-0"></span>
+                        <input id="namePlayerA" type="text" value="Player A" maxlength="16" aria-label="Player A Name"
+                            class="bg-transparent text-white font-bold text-base sm:text-lg focus:outline-none focus:bg-slate-800/80 focus:px-2 rounded-lg w-full truncate transition-all border border-transparent focus:border-cyan-500/50" />
+                    </div>
+                    <span id="badgePlayerA" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shrink-0">
+                        Active
+                    </span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Score</span>
+                    <span id="scorePlayerA" class="font-mono text-4xl sm:text-5xl font-extrabold text-cyan-400 leading-none">0</span>
+                </div>
+            </div>
+
+            <!-- Center Target Time & Settings -->
+            <div id="settingsCard" class="md:col-span-4 rounded-2xl bg-studio-900/90 border border-slate-800 p-4 flex flex-col justify-between gap-3 transition-colors duration-300">
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="targetTimeInput" class="text-xs font-bold uppercase tracking-wider text-slate-400">
+                            Target Time (sec)
+                        </label>
+                        <span id="lockBadge" class="hidden text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            Locked
+                        </span>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input id="targetTimeInput" type="number" value="2.00" step="0.1" min="0.5" max="60"
+                            class="w-full font-mono text-2xl sm:text-3xl font-extrabold text-center text-white bg-studio-950 border border-slate-700 focus:border-cyan-400 focus:outline-none rounded-xl py-1.5 px-3 disabled:opacity-60 disabled:cursor-not-allowed transition-colors" />
+                        <span class="absolute right-3.5 text-sm font-mono font-bold text-slate-500 pointer-events-none">s</span>
+                    </div>
+                </div>
+
+                <!-- Alternate Starter Toggle, +1s Each Round Toggle & Round Counter -->
+                <div id="settingsDivider" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pt-2 border-t border-slate-800/80 text-xs">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none">
+                            <input id="alternateToggle" type="checkbox" checked
+                                class="w-4 h-4 rounded accent-cyan-500 bg-studio-950 border-slate-700 cursor-pointer" />
+                            <span>Alternate starter</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none">
+                            <input id="incrementTimeToggle" type="checkbox"
+                                class="w-4 h-4 rounded accent-cyan-500 bg-studio-950 border-slate-700 cursor-pointer" />
+                            <span>+1s each round</span>
+                        </label>
+                    </div>
+                    <span id="roundIndicator" class="font-mono font-bold text-slate-400 ml-auto">Round 1</span>
+                </div>
+            </div>
+
+            <!-- Player B Card -->
+            <div id="cardPlayerB" class="md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/90 border-2 border-slate-800 p-4 transition-all duration-300">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24] shrink-0"></span>
+                        <input id="namePlayerB" type="text" value="Player B" maxlength="16" aria-label="Player B Name"
+                            class="bg-transparent text-white font-bold text-base sm:text-lg focus:outline-none focus:bg-slate-800/80 focus:px-2 rounded-lg w-full truncate transition-all border border-transparent focus:border-amber-500/50" />
+                    </div>
+                    <span id="badgePlayerB" class="hidden text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+                        Active
+                    </span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Score</span>
+                    <span id="scorePlayerB" class="font-mono text-4xl sm:text-5xl font-extrabold text-amber-400 leading-none">0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN GAME STAGE ARENA -->
+        <main id="stageCard" class="relative rounded-3xl bg-studio-900/95 border border-slate-800 shadow-2xl p-5 sm:p-8 md:p-10 flex flex-col items-center justify-between min-h-[380px] sm:min-h-[420px] overflow-hidden transition-colors duration-300">
+
+            <!-- Top Stage Status Pill -->
+            <div class="w-full flex flex-col items-center text-center z-10">
+                <div id="turnBanner" class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold text-sm sm:text-base tracking-wide shadow-sm transition-all duration-300">
+                    <span id="turnDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                    <span id="turnText">Player A's Turn</span>
+                </div>
+                <p id="subStatusText" class="mt-2 text-xs sm:text-sm text-slate-400 font-medium">
+                    Target: <span class="text-white font-mono font-bold">2.000s</span>
+                </p>
+            </div>
+
+            <!-- Center Visual Core -->
+            <div class="my-6 flex-1 w-full flex flex-col items-center justify-center relative z-10">
+
+                <!-- STATE 1: READY VIEW -->
+                <div id="viewReady" class="flex flex-col items-center text-center">
+                    <div id="readyCircle" class="w-32 h-32 sm:w-36 sm:h-36 rounded-full border-2 border-dashed border-slate-700 flex flex-col items-center justify-center bg-studio-950/80 shadow-inner transition-colors duration-300">
+                        <span class="font-mono text-3xl sm:text-4xl font-extrabold text-slate-200 tracking-tight">0.000<span class="text-lg text-slate-500">s</span></span>
+                        <span class="text-[11px] uppercase tracking-widest text-slate-500 font-bold mt-1">Ready</span>
+                    </div>
+                    <p class="mt-4 text-sm sm:text-base text-slate-300">
+                        Press <span class="keycap text-white mx-1">SPACE</span> to start.
+                    </p>
+                </div>
+
+                <!-- STATE 2: RUNNING VIEW (Aperiodic Randomized Blind Animation) -->
+                <div id="viewRunning" class="hidden flex-col items-center text-center">
+                    <div class="relative w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center">
+                        <!-- Dynamically spawned, randomly-timed energy rings container -->
+                        <div id="ringContainer" class="absolute inset-0 pointer-events-none"></div>
+
+                        <!-- Morphing Core Orb -->
+                        <div id="runningOrb" class="running-orb w-28 h-28 sm:w-32 sm:h-32 bg-gradient-to-tr from-cyan-600 via-cyan-400 to-teal-300 shadow-[0_0_45px_rgba(6,182,212,0.55)] flex flex-col items-center justify-center">
+                            <span class="font-mono text-xs font-black uppercase tracking-widest text-studio-950/90">Running</span>
+                            <span class="font-mono text-lg font-extrabold text-studio-950 tracking-widest mt-0.5">??.???</span>
+                        </div>
+                    </div>
+                    <p class="mt-5 text-sm sm:text-base text-slate-200 font-medium">
+                        Timer hidden! Press <span class="keycap text-white mx-1">SPACE</span> to <strong class="text-white">STOP</strong>.
+                    </p>
+                </div>
+
+                <!-- STATE 3: DECISION VIEW (Continue OR Reveal) -->
+                <div id="viewDecision" class="hidden flex-col items-center text-center w-full max-w-lg">
+                    <div id="decisionCircle" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-studio-950 border-2 border-slate-700 flex flex-col items-center justify-center shadow-lg relative transition-colors duration-300">
+                        <span class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Clock Paused</span>
+                        <span class="font-mono text-2xl sm:text-3xl font-extrabold text-white tracking-wider my-0.5">??.???s</span>
+                        <span id="segmentBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">1 push so far</span>
+                    </div>
+
+                    <p id="decisionPrompt" class="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed">
+                        <strong class="text-white">Player A</strong> paused the clock. <strong class="text-amber-300">Player B</strong>, continue or reveal?
+                    </p>
+                </div>
+
+                <!-- STATE 4: REVEALED VIEW (Exact Result & Winner Declaration) -->
+                <div id="viewRevealed" class="hidden flex-col items-center text-center w-full max-w-xl">
+                    <!-- Winner Banner -->
+                    <div id="winnerBox" class="w-full rounded-2xl p-4 sm:p-5 bg-emerald-500/15 border border-emerald-500/40 mb-4">
+                        <div class="text-xs font-extrabold uppercase tracking-widest text-rose-400 mb-1 hidden" id="winnerTag">Busted!</div>
+                        <h2 id="winnerHeadline" class="text-2xl sm:text-3xl font-black text-white tracking-tight">Player A Wins!</h2>
+                    </div>
+
+                    <!-- Time Comparison Telemetry -->
+                    <div class="grid grid-cols-3 gap-2 sm:gap-3 w-full">
+                        <div class="telemetry-card rounded-xl bg-studio-950 border border-slate-800 p-3 transition-colors duration-300">
+                            <div class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Target</div>
+                            <div id="revealTargetVal" class="font-mono text-lg sm:text-2xl font-extrabold text-slate-200 mt-0.5">2.000s</div>
+                        </div>
+                        <div class="telemetry-card rounded-xl bg-studio-950 border border-slate-700 p-3 shadow-inner transition-colors duration-300">
+                            <div class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Actual Time</div>
+                            <div id="revealActualVal" class="font-mono text-xl sm:text-2xl font-extrabold text-cyan-400 mt-0.5">1.874s</div>
+                        </div>
+                        <div class="telemetry-card rounded-xl bg-studio-950 border border-slate-800 p-3 transition-colors duration-300">
+                            <div class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Margin</div>
+                            <div id="revealMarginVal" class="font-mono text-base sm:text-xl font-extrabold text-emerald-400 mt-1">-0.126s</div>
+                        </div>
+                    </div>
+
+                    <!-- Visual Progress / Overdue Bar -->
+                    <div class="w-full mt-4">
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
+                            <span>0.000s</span>
+                            <span id="barTargetLabel">Target: 2.000s</span>
+                        </div>
+                        <div id="progressTrack" class="w-full h-3 bg-studio-950 rounded-full overflow-hidden border border-slate-800 relative transition-colors duration-300">
+                            <div id="revealProgressBar" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 85%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Interactive Action Controls -->
+            <div class="w-full max-w-xl flex flex-col sm:flex-row items-center justify-center gap-3 z-10">
+
+                <!-- Primary Space Action Button (Used in READY & RUNNING) -->
+                <button id="primarySpaceBtn" type="button"
+                    class="arcade-btn w-full sm:w-auto sm:min-w-[260px] py-3.5 px-6 rounded-2xl font-extrabold text-base sm:text-lg tracking-wide text-studio-950 bg-cyan-400 shadow-[0_6px_25px_rgba(6,182,212,0.4)] flex items-center justify-center gap-3 cursor-pointer">
+                    <span id="primaryBtnLabel">START TIMER</span>
+                    <span class="keycap">SPACE</span>
+                </button>
+
+                <!-- Decision Buttons (Used in DECISION state) -->
+                <div id="decisionButtons" class="hidden w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="continueTimerBtn" type="button"
+                        class="arcade-btn py-3.5 px-5 rounded-2xl font-extrabold text-sm sm:text-base text-studio-950 bg-cyan-400 shadow-[0_6px_20px_rgba(6,182,212,0.35)] flex items-center justify-center gap-2.5 cursor-pointer">
+                        <span>CONTINUE TIMER</span>
+                        <span class="keycap">SPACE</span>
+                    </button>
+
+                    <button id="revealBtn" type="button"
+                        class="arcade-btn py-3.5 px-5 rounded-2xl font-extrabold text-sm sm:text-base text-white bg-rose-600 hover:bg-rose-500 shadow-[0_6px_20px_rgba(225,29,72,0.35)] flex items-center justify-center gap-2.5 cursor-pointer">
+                        <span>REVEAL</span>
+                        <span class="keycap">R</span>
+                    </button>
+                </div>
+
+                <!-- Next Round Button (Used in REVEALED state) -->
+                <button id="nextRoundBtn" type="button"
+                    class="hidden arcade-btn w-full sm:w-auto sm:min-w-[260px] py-3.5 px-6 rounded-2xl font-extrabold text-base sm:text-lg tracking-wide text-white bg-indigo-600 hover:bg-indigo-500 shadow-[0_6px_25px_rgba(79,70,229,0.4)] flex items-center justify-center gap-3 cursor-pointer">
+                    <span>NEXT ROUND</span>
+                    <span class="keycap">ENTER</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- COLLAPSIBLE HOW TO PLAY STRIP -->
+        <footer class="rounded-2xl bg-studio-900/80 border border-slate-800/90 overflow-hidden transition-colors duration-300">
+            <button id="rulesToggleBtn" type="button" aria-expanded="false"
+                class="w-full px-4 py-3 flex items-center justify-between text-left text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition-colors">
+                <span class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>How to Play</span>
+                </span>
+                <svg id="rulesChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+            <div id="rulesContent" class="hidden px-4 pb-4 pt-2 border-t border-slate-800/70 text-xs sm:text-sm text-slate-400 space-y-2 leading-relaxed">
+                <p>
+                    <strong class="text-slate-200">1. Push:</strong> Press <span class="keycap text-slate-200">SPACE</span> to start the hidden clock and <span class="keycap text-slate-200">SPACE</span> again to stop it.
+                </p>
+                <p>
+                    <strong class="text-slate-200">2. Pass or Reveal:</strong> Next player either presses <span class="keycap text-slate-200">SPACE</span> twice to add more time, or presses <span class="keycap text-slate-200">R</span> to reveal.
+                </p>
+                <p>
+                    <strong class="text-slate-200">3. Score:</strong> At or under target = last stopper wins <strong class="text-white">+1</strong>. Over target = revealer wins <strong class="text-white">+1</strong>.
+                </p>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- Custom Non-Blocking Confirmation Modal -->
+    <div id="resetModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div id="resetModalCard" class="bg-studio-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-extrabold text-white">Reset Match?</h3>
+            <p class="text-sm text-slate-400 mt-1.5">Reset scores to 0–0, Round to 1, and target time to base value?</p>
+            <div class="mt-5 flex items-center justify-end gap-2.5">
+                <button id="cancelResetBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold">
+                    Cancel
+                </button>
+                <button id="confirmResetBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">
+                    Reset Scores
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Push the Clock — 2-Player Blind Timing Party Game
+         * State Machine: 'READY' -> 'RUNNING' -> 'DECISION' -> 'REVEALED'
+         */
+        (() => {
+            // ==========================================
+            // 1. WEB AUDIO SYNTHESIZER (Zero External Assets)
+            // ==========================================
+            class SoundFX {
+                constructor() {
+                    this.ctx = null;
+                    this.muted = false;
+                }
+
+                ensureContext() {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                }
+
+                playTone(freq, type, duration, gainVal = 0.15, delay = 0) {
+                    if (this.muted) return;
+                    try {
+                        this.ensureContext();
+                        if (!this.ctx) return;
+                        const now = this.ctx.currentTime + delay;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, now);
+
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+
+                        osc.start(now);
+                        osc.stop(now + duration + 0.02);
+                    } catch (e) {
+                        // Ignore autoplay restrictions gracefully
+                    }
+                }
+
+                playStart() {
+                    this.playTone(340, 'sine', 0.14, 0.16, 0);
+                    this.playTone(510, 'triangle', 0.18, 0.12, 0.04);
+                }
+
+                playStop() {
+                    this.playTone(260, 'triangle', 0.11, 0.2, 0);
+                    this.playTone(140, 'sine', 0.14, 0.18, 0.02);
+                }
+
+                playRevealSafe() {
+                    this.playTone(523.25, 'triangle', 0.22, 0.16, 0);
+                    this.playTone(659.25, 'triangle', 0.22, 0.16, 0.08);
+                    this.playTone(783.99, 'triangle', 0.35, 0.18, 0.16);
+                    this.playTone(1046.5, 'sine', 0.45, 0.15, 0.24);
+                }
+
+                playRevealOverdue() {
+                    this.playTone(311.13, 'sawtooth', 0.22, 0.11, 0);
+                    this.playTone(233.08, 'sawtooth', 0.32, 0.11, 0.12);
+                    this.playTone(587.33, 'triangle', 0.35, 0.14, 0.28);
+                }
+            }
+
+            const sfx = new SoundFX();
+
+            // ==========================================
+            // 2. APERIODIC RANDOMIZED BLIND ANIMATOR
+            // ==========================================
+            class BlindAnimator {
+                constructor(orbEl, ringContainerEl) {
+                    this.orbEl = orbEl;
+                    this.ringContainerEl = ringContainerEl;
+                    this.active = false;
+                    this.ringColor = 'rgba(34, 211, 238, 0.55)';
+                    this.ringTimer = null;
+                    this.currentAnimation = null;
+                    this.currentRotation = 0;
+                    this.currentScale = 1;
+                    this.currentRadius = '50%';
+                }
+
+                randRange(min, max) {
+                    return Math.random() * (max - min) + min;
+                }
+
+                randomOrganicRadius() {
+                    const r = () => Math.floor(this.randRange(32, 68));
+                    return `${r()}% ${r()}% ${r()}% ${r()}% / ${r()}% ${r()}% ${r()}% ${r()}%`;
+                }
+
+                randomEasing() {
+                    const easings = [
+                        'ease-in-out',
+                        'cubic-bezier(0.22, 1, 0.36, 1)',
+                        'cubic-bezier(0.65, 0, 0.35, 1)',
+                        'cubic-bezier(0.34, 1.4, 0.64, 1)',
+                        'linear'
+                    ];
+                    return easings[Math.floor(Math.random() * easings.length)];
+                }
+
+                start(isPlayerA) {
+                    this.stop();
+                    this.active = true;
+                    this.ringColor = isPlayerA
+                        ? 'rgba(34, 211, 238, 0.55)'
+                        : 'rgba(251, 191, 36, 0.55)';
+
+                    this.stepOrbMorph();
+                    this.scheduleNextRing();
+                }
+
+                stepOrbMorph() {
+                    if (!this.active || !this.orbEl) return;
+
+                    const nextScale = Number(this.randRange(0.84, 1.16).toFixed(3));
+                    const nextRotation = this.currentRotation + this.randRange(-145, 145);
+                    const nextRadius = this.randomOrganicRadius();
+                    const duration = Math.floor(this.randRange(180, 950));
+                    const easing = this.randomEasing();
+
+                    const startTransform = `rotate(${this.currentRotation}deg) scale(${this.currentScale})`;
+                    const endTransform = `rotate(${nextRotation}deg) scale(${nextScale})`;
+
+                    if (typeof this.orbEl.animate === 'function') {
+                        this.currentAnimation = this.orbEl.animate(
+                            [
+                                { transform: startTransform, borderRadius: this.currentRadius },
+                                { transform: endTransform, borderRadius: nextRadius }
+                            ],
+                            {
+                                duration,
+                                easing,
+                                fill: 'forwards'
+                            }
+                        );
+
+                        this.currentAnimation.onfinish = () => {
+                            if (!this.active) return;
+                            this.currentRotation = nextRotation % 360;
+                            this.currentScale = nextScale;
+                            this.currentRadius = nextRadius;
+                            this.stepOrbMorph();
+                        };
+                    } else {
+                        this.orbEl.style.transform = endTransform;
+                        this.orbEl.style.borderRadius = nextRadius;
+                        this.currentRotation = nextRotation % 360;
+                        this.currentScale = nextScale;
+                        this.currentRadius = nextRadius;
+                        setTimeout(() => this.stepOrbMorph(), duration);
+                    }
+                }
+
+                scheduleNextRing() {
+                    if (!this.active) return;
+                    const delay = Math.floor(this.randRange(140, 1250));
+                    this.ringTimer = setTimeout(() => {
+                        if (!this.active) return;
+                        this.spawnRing();
+                        this.scheduleNextRing();
+                    }, delay);
+                }
+
+                spawnRing() {
+                    if (!this.active || !this.ringContainerEl) return;
+
+                    const ring = document.createElement('div');
+                    ring.className = 'absolute inset-0 rounded-full pointer-events-none';
+                    ring.style.border = `2px solid ${this.ringColor}`;
+                    this.ringContainerEl.appendChild(ring);
+
+                    const lifeMs = Math.floor(this.randRange(550, 1950));
+                    const startScale = Number(this.randRange(0.62, 0.78).toFixed(2));
+                    const endScale = Number(this.randRange(1.38, 1.88).toFixed(2));
+
+                    if (typeof ring.animate === 'function') {
+                        const anim = ring.animate(
+                            [
+                                { transform: `scale(${startScale})`, opacity: 0.75 },
+                                { transform: `scale(${endScale})`, opacity: 0 }
+                            ],
+                            {
+                                duration: lifeMs,
+                                easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                                fill: 'forwards'
+                            }
+                        );
+                        anim.onfinish = () => {
+                            if (ring.parentNode) ring.parentNode.removeChild(ring);
+                        };
+                    } else {
+                        setTimeout(() => {
+                            if (ring.parentNode) ring.parentNode.removeChild(ring);
+                        }, lifeMs);
+                    }
+                }
+
+                stop() {
+                    this.active = false;
+                    if (this.ringTimer) {
+                        clearTimeout(this.ringTimer);
+                        this.ringTimer = null;
+                    }
+                    if (this.currentAnimation) {
+                        try {
+                            this.currentAnimation.cancel();
+                        } catch (e) {
+                            // Ignore
+                        }
+                        this.currentAnimation = null;
+                    }
+                    if (this.ringContainerEl) {
+                        this.ringContainerEl.innerHTML = '';
+                    }
+                }
+            }
+
+            // ==========================================
+            // 3. GAME STATE
+            // ==========================================
+            const state = {
+                phase: 'READY',          // 'READY' | 'RUNNING' | 'DECISION' | 'REVEALED'
+                theme: 'dark',           // 'dark' | 'light'
+                roundNumber: 1,
+                roundStarter: 'A',       // 'A' | 'B'
+                activePlayer: 'A',       // 'A' | 'B'
+                lastStopper: null,       // 'A' | 'B' | null
+                scores: { A: 0, B: 0 },
+                baseTargetSeconds: 2.0,
+                targetSeconds: 2.0,
+                accumulatedMs: 0,
+                runStartTime: 0,
+                pushCount: 0,
+                revealedAt: 0
+            };
+
+            // ==========================================
+            // 4. DOM REFERENCES
+            // ==========================================
+            const el = {
+                body: document.body,
+                themeBtn: document.getElementById('themeBtn'),
+                sunIcon: document.getElementById('sunIcon'),
+                moonIcon: document.getElementById('moonIcon'),
+                muteBtn: document.getElementById('muteBtn'),
+                soundOnIcon: document.getElementById('soundOnIcon'),
+                soundOffIcon: document.getElementById('soundOffIcon'),
+                resetBtn: document.getElementById('resetBtn'),
+                resetModal: document.getElementById('resetModal'),
+                cancelResetBtn: document.getElementById('cancelResetBtn'),
+                confirmResetBtn: document.getElementById('confirmResetBtn'),
+
+                // Players & Scoreboard
+                cardPlayerA: document.getElementById('cardPlayerA'),
+                cardPlayerB: document.getElementById('cardPlayerB'),
+                namePlayerA: document.getElementById('namePlayerA'),
+                namePlayerB: document.getElementById('namePlayerB'),
+                badgePlayerA: document.getElementById('badgePlayerA'),
+                badgePlayerB: document.getElementById('badgePlayerB'),
+                scorePlayerA: document.getElementById('scorePlayerA'),
+                scorePlayerB: document.getElementById('scorePlayerB'),
+
+                // Settings
+                targetTimeInput: document.getElementById('targetTimeInput'),
+                lockBadge: document.getElementById('lockBadge'),
+                alternateToggle: document.getElementById('alternateToggle'),
+                incrementTimeToggle: document.getElementById('incrementTimeToggle'),
+                roundIndicator: document.getElementById('roundIndicator'),
+
+                // Stage & Status
+                turnBanner: document.getElementById('turnBanner'),
+                turnDot: document.getElementById('turnDot'),
+                turnText: document.getElementById('turnText'),
+                subStatusText: document.getElementById('subStatusText'),
+
+                // Phase Views
+                viewReady: document.getElementById('viewReady'),
+                viewRunning: document.getElementById('viewRunning'),
+                viewDecision: document.getElementById('viewDecision'),
+                viewRevealed: document.getElementById('viewRevealed'),
+
+                // Running Visuals
+                ringContainer: document.getElementById('ringContainer'),
+                runningOrb: document.getElementById('runningOrb'),
+
+                // Decision Visuals
+                segmentBadge: document.getElementById('segmentBadge'),
+                decisionPrompt: document.getElementById('decisionPrompt'),
+
+                // Revealed Visuals
+                winnerBox: document.getElementById('winnerBox'),
+                winnerTag: document.getElementById('winnerTag'),
+                winnerHeadline: document.getElementById('winnerHeadline'),
+                revealTargetVal: document.getElementById('revealTargetVal'),
+                revealActualVal: document.getElementById('revealActualVal'),
+                revealMarginVal: document.getElementById('revealMarginVal'),
+                barTargetLabel: document.getElementById('barTargetLabel'),
+                revealProgressBar: document.getElementById('revealProgressBar'),
+
+                // Action Buttons
+                primarySpaceBtn: document.getElementById('primarySpaceBtn'),
+                primaryBtnLabel: document.getElementById('primaryBtnLabel'),
+                decisionButtons: document.getElementById('decisionButtons'),
+                continueTimerBtn: document.getElementById('continueTimerBtn'),
+                revealBtn: document.getElementById('revealBtn'),
+                nextRoundBtn: document.getElementById('nextRoundBtn'),
+
+                // Rules Accordion
+                rulesToggleBtn: document.getElementById('rulesToggleBtn'),
+                rulesContent: document.getElementById('rulesContent'),
+                rulesChevron: document.getElementById('rulesChevron')
+            };
+
+            const blindAnimator = new BlindAnimator(el.runningOrb, el.ringContainer);
+
+            // ==========================================
+            // 5. HELPER FUNCTIONS
+            // ==========================================
+            function getPlayerName(playerKey) {
+                const inputEl = playerKey === 'A' ? el.namePlayerA : el.namePlayerB;
+                const raw = inputEl ? inputEl.value.trim() : '';
+                return raw || (playerKey === 'A' ? 'Player A' : 'Player B');
+            }
+
+            function getOtherPlayer(playerKey) {
+                return playerKey === 'A' ? 'B' : 'A';
+            }
+
+            function applyTheme(themeName) {
+                const isLight = themeName === 'light';
+                state.theme = isLight ? 'light' : 'dark';
+                el.body.classList.toggle('light-theme', isLight);
+                if (el.sunIcon) el.sunIcon.classList.toggle('hidden', isLight);
+                if (el.moonIcon) el.moonIcon.classList.toggle('hidden', !isLight);
+                try {
+                    localStorage.setItem('pushTheClockTheme', state.theme);
+                } catch (e) {
+                    // Ignore storage restrictions
+                }
+            }
+
+            function initTheme() {
+                let savedTheme = 'dark';
+                try {
+                    const stored = localStorage.getItem('pushTheClockTheme');
+                    if (stored === 'light' || stored === 'dark') {
+                        savedTheme = stored;
+                    }
+                } catch (e) {
+                    // Ignore storage restrictions
+                }
+                applyTheme(savedTheme);
+            }
+
+            function sanitizeTargetTime(updateBase = false) {
+                if (!el.targetTimeInput) return state.targetSeconds;
+                let val = parseFloat(el.targetTimeInput.value);
+                if (isNaN(val) || val < 0.5) val = 0.5;
+                if (val > 60) val = 60;
+                val = Math.round(val * 100) / 100;
+                state.targetSeconds = val;
+                if (updateBase) {
+                    state.baseTargetSeconds = val;
+                }
+                el.targetTimeInput.value = val.toFixed(2);
+                return val;
+            }
+
+            function triggerScorePop(scoreEl) {
+                if (!scoreEl) return;
+                scoreEl.classList.remove('score-pop');
+                void scoreEl.offsetWidth;
+                scoreEl.classList.add('score-pop');
+            }
+
+            // ==========================================
+            // 6. CORE GAME TRANSITIONS
+            // ==========================================
+            function startTimer() {
+                if (state.phase !== 'READY' && state.phase !== 'DECISION') return;
+
+                if (state.phase === 'READY') {
+                    sanitizeTargetTime(false);
+                    state.accumulatedMs = 0;
+                    state.pushCount = 0;
+                }
+
+                state.runStartTime = performance.now();
+                state.phase = 'RUNNING';
+                sfx.playStart();
+                render();
+                blindAnimator.start(state.activePlayer === 'A');
+            }
+
+            function stopTimer() {
+                if (state.phase !== 'RUNNING') return;
+
+                blindAnimator.stop();
+                const now = performance.now();
+                state.accumulatedMs += (now - state.runStartTime);
+                state.pushCount += 1;
+                state.lastStopper = state.activePlayer;
+
+                state.activePlayer = getOtherPlayer(state.activePlayer);
+                state.phase = 'DECISION';
+                sfx.playStop();
+                render();
+            }
+
+            function handleSpaceAction() {
+                if (state.phase === 'READY' || state.phase === 'DECISION') {
+                    startTimer();
+                } else if (state.phase === 'RUNNING') {
+                    stopTimer();
+                } else if (state.phase === 'REVEALED') {
+                    if (performance.now() - state.revealedAt > 500) {
+                        nextRound();
+                    }
+                }
+            }
+
+            function revealClock() {
+                if (state.phase !== 'DECISION') return;
+
+                blindAnimator.stop();
+                state.phase = 'REVEALED';
+                state.revealedAt = performance.now();
+
+                const targetMs = state.targetSeconds * 1000;
+                const actualMs = state.accumulatedMs;
+                const stopper = state.lastStopper;
+                const revealer = state.activePlayer;
+
+                const isSafe = actualMs <= targetMs;
+                const winner = isSafe ? stopper : revealer;
+
+                state.scores[winner] += 1;
+
+                if (isSafe) {
+                    sfx.playRevealSafe();
+                } else {
+                    sfx.playRevealOverdue();
+                }
+
+                render(winner, isSafe);
+            }
+
+            function nextRound() {
+                if (state.phase !== 'REVEALED') return;
+
+                blindAnimator.stop();
+                state.roundNumber += 1;
+
+                if (el.alternateToggle && el.alternateToggle.checked) {
+                    state.roundStarter = getOtherPlayer(state.roundStarter);
+                } else {
+                    state.roundStarter = 'A';
+                }
+
+                if (el.incrementTimeToggle && el.incrementTimeToggle.checked) {
+                    const nextTarget = Math.min(60, Math.round((state.targetSeconds + 1.0) * 100) / 100);
+                    state.targetSeconds = nextTarget;
+                    if (el.targetTimeInput) {
+                        el.targetTimeInput.value = nextTarget.toFixed(2);
+                    }
+                }
+
+                state.activePlayer = state.roundStarter;
+                state.lastStopper = null;
+                state.accumulatedMs = 0;
+                state.pushCount = 0;
+                state.phase = 'READY';
+                render();
+            }
+
+            function resetEntireGame() {
+                blindAnimator.stop();
+                state.phase = 'READY';
+                state.roundNumber = 1;
+                state.roundStarter = 'A';
+                state.activePlayer = 'A';
+                state.lastStopper = null;
+                state.scores = { A: 0, B: 0 };
+                state.accumulatedMs = 0;
+                state.pushCount = 0;
+
+                state.targetSeconds = state.baseTargetSeconds;
+                if (el.targetTimeInput) {
+                    el.targetTimeInput.value = state.baseTargetSeconds.toFixed(2);
+                }
+
+                if (el.resetModal) el.resetModal.classList.add('hidden');
+                render();
+            }
+
+            // ==========================================
+            // 7. UI RENDER ENGINE
+            // ==========================================
+            function render(roundWinner = null, isSafe = true) {
+                const isPlayerA = state.activePlayer === 'A';
+                const activeName = getPlayerName(state.activePlayer);
+                const targetFormatted = state.targetSeconds.toFixed(3);
+
+                // 1. Body ambient theme
+                el.body.classList.toggle('theme-A', isPlayerA);
+                el.body.classList.toggle('theme-B', !isPlayerA);
+
+                // 2. Scoreboard & Player Cards
+                if (el.scorePlayerA && el.scorePlayerA.textContent !== String(state.scores.A)) {
+                    el.scorePlayerA.textContent = state.scores.A;
+                    triggerScorePop(el.scorePlayerA);
+                }
+                if (el.scorePlayerB && el.scorePlayerB.textContent !== String(state.scores.B)) {
+                    el.scorePlayerB.textContent = state.scores.B;
+                    triggerScorePop(el.scorePlayerB);
+                }
+
+                if (el.roundIndicator) {
+                    el.roundIndicator.textContent = `Round ${state.roundNumber}`;
+                }
+
+                if (el.cardPlayerA && el.cardPlayerB && el.badgePlayerA && el.badgePlayerB) {
+                    const isLight = state.theme === 'light';
+                    const inactiveCardBase = isLight
+                        ? 'md:col-span-4 relative overflow-hidden rounded-2xl bg-white/85 border-2 border-slate-200 p-4 transition-all duration-300 opacity-80'
+                        : 'md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-4 transition-all duration-300 opacity-75';
+
+                    if (isPlayerA) {
+                        el.cardPlayerA.className = isLight
+                            ? 'md:col-span-4 relative overflow-hidden rounded-2xl bg-white border-2 border-cyan-500 p-4 transition-all duration-300 shadow-[0_8px_25px_rgba(6,182,212,0.18)]'
+                            : 'md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-cyan-400 p-4 transition-all duration-300 shadow-[0_0_28px_rgba(6,182,212,0.22)]';
+                        el.cardPlayerB.className = inactiveCardBase;
+                        el.badgePlayerA.classList.remove('hidden');
+                        el.badgePlayerB.classList.add('hidden');
+                    } else {
+                        el.cardPlayerB.className = isLight
+                            ? 'md:col-span-4 relative overflow-hidden rounded-2xl bg-white border-2 border-amber-500 p-4 transition-all duration-300 shadow-[0_8px_25px_rgba(245,158,11,0.18)]'
+                            : 'md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-amber-400 p-4 transition-all duration-300 shadow-[0_0_28px_rgba(245,158,11,0.22)]';
+                        el.cardPlayerA.className = inactiveCardBase;
+                        el.badgePlayerB.classList.remove('hidden');
+                        el.badgePlayerA.classList.add('hidden');
+                    }
+                }
+
+                // 3. Lock target input during RUNNING & DECISION phases
+                const isRoundLocked = state.phase === 'RUNNING' || state.phase === 'DECISION';
+                if (el.targetTimeInput) el.targetTimeInput.disabled = isRoundLocked;
+                if (el.lockBadge) el.lockBadge.classList.toggle('hidden', !isRoundLocked);
+
+                // 4. Turn Banner Styling
+                if (el.turnBanner && el.turnDot && el.turnText) {
+                    if (state.phase === 'REVEALED' && roundWinner) {
+                        const winnerIsA = roundWinner === 'A';
+                        el.turnBanner.className = winnerIsA
+                            ? 'inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-bold text-sm sm:text-base tracking-wide'
+                            : 'inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold text-sm sm:text-base tracking-wide';
+                        el.turnDot.className = winnerIsA ? 'w-2.5 h-2.5 rounded-full bg-cyan-400' : 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                        el.turnText.textContent = `Round ${state.roundNumber} Complete`;
+                    } else {
+                        el.turnBanner.className = isPlayerA
+                            ? 'inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold text-sm sm:text-base tracking-wide'
+                            : 'inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold text-sm sm:text-base tracking-wide';
+                        el.turnDot.className = isPlayerA
+                            ? 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse'
+                            : 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+                        el.turnText.textContent = `${activeName}'s Turn`;
+                    }
+                }
+
+                if (el.subStatusText) {
+                    el.subStatusText.innerHTML = `Target: <span class="text-white font-mono font-bold">${targetFormatted}s</span>`;
+                }
+
+                // 5. Hide all center views & action button groups
+                [el.viewReady, el.viewRunning, el.viewDecision, el.viewRevealed].forEach((view) => {
+                    if (view) {
+                        view.classList.add('hidden');
+                        view.classList.remove('flex');
+                    }
+                });
+                if (el.primarySpaceBtn) el.primarySpaceBtn.classList.add('hidden');
+                if (el.decisionButtons) el.decisionButtons.classList.add('hidden');
+                if (el.nextRoundBtn) el.nextRoundBtn.classList.add('hidden');
+
+                const spaceBtnColorClass = isPlayerA
+                    ? 'bg-cyan-400 shadow-[0_6px_25px_rgba(6,182,212,0.4)] text-studio-950'
+                    : 'bg-amber-400 shadow-[0_6px_25px_rgba(245,158,11,0.4)] text-studio-950';
+
+                // 6. Phase-Specific Rendering
+                if (state.phase === 'READY') {
+                    if (el.viewReady) {
+                        el.viewReady.classList.remove('hidden');
+                        el.viewReady.classList.add('flex');
+                    }
+                    if (el.primarySpaceBtn && el.primaryBtnLabel) {
+                        el.primarySpaceBtn.className = `arcade-btn w-full sm:w-auto sm:min-w-[260px] py-3.5 px-6 rounded-2xl font-extrabold text-base sm:text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer ${spaceBtnColorClass}`;
+                        el.primaryBtnLabel.textContent = 'START TIMER';
+                    }
+                } else if (state.phase === 'RUNNING') {
+                    if (el.viewRunning) {
+                        el.viewRunning.classList.remove('hidden');
+                        el.viewRunning.classList.add('flex');
+                    }
+                    if (el.runningOrb) {
+                        el.runningOrb.className = isPlayerA
+                            ? 'running-orb w-28 h-28 sm:w-32 sm:h-32 bg-gradient-to-tr from-cyan-600 via-cyan-400 to-teal-300 shadow-[0_0_45px_rgba(6,182,212,0.55)] flex flex-col items-center justify-center'
+                            : 'running-orb w-28 h-28 sm:w-32 sm:h-32 bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-300 shadow-[0_0_45px_rgba(245,158,11,0.55)] flex flex-col items-center justify-center';
+                    }
+                    if (el.primarySpaceBtn && el.primaryBtnLabel) {
+                        el.primarySpaceBtn.className = `arcade-btn w-full sm:w-auto sm:min-w-[260px] py-3.5 px-6 rounded-2xl font-extrabold text-base sm:text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer ${spaceBtnColorClass}`;
+                        el.primaryBtnLabel.textContent = 'STOP TIMER';
+                    }
+                } else if (state.phase === 'DECISION') {
+                    if (el.viewDecision) {
+                        el.viewDecision.classList.remove('hidden');
+                        el.viewDecision.classList.add('flex');
+                    }
+                    const stopperName = getPlayerName(state.lastStopper);
+                    if (el.segmentBadge) {
+                        el.segmentBadge.textContent = state.pushCount === 1 ? '1 push so far' : `${state.pushCount} pushes so far`;
+                    }
+                    if (el.decisionPrompt) {
+                        el.decisionPrompt.innerHTML = `<strong class="text-white">${stopperName}</strong> paused the clock. <strong class="${isPlayerA ? 'text-cyan-300' : 'text-amber-300'}">${activeName}</strong>, continue or reveal?`;
+                    }
+                    if (el.decisionButtons) el.decisionButtons.classList.remove('hidden');
+                    if (el.continueTimerBtn) {
+                        el.continueTimerBtn.className = `arcade-btn py-3.5 px-5 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 cursor-pointer ${spaceBtnColorClass}`;
+                    }
+                } else if (state.phase === 'REVEALED') {
+                    if (el.viewRevealed) {
+                        el.viewRevealed.classList.remove('hidden');
+                        el.viewRevealed.classList.add('flex');
+                    }
+                    if (el.nextRoundBtn) el.nextRoundBtn.classList.remove('hidden');
+
+                    const actualSec = state.accumulatedMs / 1000;
+                    const diffSec = actualSec - state.targetSeconds;
+                    const absDiffStr = Math.abs(diffSec).toFixed(3);
+                    const winnerName = getPlayerName(roundWinner);
+
+                    if (el.revealTargetVal) el.revealTargetVal.textContent = `${state.targetSeconds.toFixed(3)}s`;
+                    if (el.revealActualVal) el.revealActualVal.textContent = `${actualSec.toFixed(3)}s`;
+                    if (el.barTargetLabel) el.barTargetLabel.textContent = `Target: ${state.targetSeconds.toFixed(3)}s`;
+
+                    if (isSafe) {
+                        if (el.winnerBox) el.winnerBox.className = 'w-full rounded-2xl p-4 sm:p-5 bg-emerald-500/15 border border-emerald-500/40 mb-4';
+                        if (el.winnerTag) el.winnerTag.classList.add('hidden');
+                        if (el.winnerHeadline) el.winnerHeadline.textContent = `${winnerName} Wins!`;
+                        if (el.revealActualVal) el.revealActualVal.className = 'font-mono text-xl sm:text-2xl font-extrabold text-emerald-400 mt-0.5';
+                        if (el.revealMarginVal) {
+                            el.revealMarginVal.className = 'font-mono text-base sm:text-xl font-extrabold text-emerald-400 mt-1';
+                            el.revealMarginVal.textContent = `-${absDiffStr}s`;
+                        }
+                        if (el.revealProgressBar) {
+                            const pct = Math.min(100, Math.max(4, (actualSec / state.targetSeconds) * 100));
+                            el.revealProgressBar.className = 'h-full bg-emerald-400 rounded-full transition-all duration-500';
+                            el.revealProgressBar.style.width = `${pct}%`;
+                        }
+                    } else {
+                        if (el.winnerBox) el.winnerBox.className = 'w-full rounded-2xl p-4 sm:p-5 bg-rose-500/15 border border-rose-500/40 mb-4';
+                        if (el.winnerTag) {
+                            el.winnerTag.classList.remove('hidden');
+                            el.winnerTag.className = 'text-xs font-extrabold uppercase tracking-widest text-rose-400 mb-1';
+                            el.winnerTag.textContent = 'Busted!';
+                        }
+                        if (el.winnerHeadline) el.winnerHeadline.textContent = `${winnerName} Wins!`;
+                        if (el.revealActualVal) el.revealActualVal.className = 'font-mono text-xl sm:text-2xl font-extrabold text-rose-400 mt-0.5';
+                        if (el.revealMarginVal) {
+                            el.revealMarginVal.className = 'font-mono text-base sm:text-xl font-extrabold text-rose-400 mt-1';
+                            el.revealMarginVal.textContent = `+${absDiffStr}s`;
+                        }
+                        if (el.revealProgressBar) {
+                            el.revealProgressBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-500';
+                            el.revealProgressBar.style.width = '100%';
+                        }
+                    }
+                }
+            }
+
+            // ==========================================
+            // 8. EVENT LISTENERS (Keyboard, Mouse & Touch)
+            // ==========================================
+            window.addEventListener('keydown', (e) => {
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA') {
+                    if (e.key === 'Enter') {
+                        document.activeElement.blur();
+                    }
+                    return;
+                }
+
+                if (e.key === 'Escape' && el.resetModal && !el.resetModal.classList.contains('hidden')) {
+                    el.resetModal.classList.add('hidden');
+                    return;
+                }
+                if (el.resetModal && !el.resetModal.classList.contains('hidden')) return;
+
+                if (e.code === 'Space' || e.key === ' ') {
+                    e.preventDefault();
+                    if (e.repeat) return;
+                    handleSpaceAction();
+                    return;
+                }
+
+                if ((e.key === 'r' || e.key === 'R') && !e.repeat) {
+                    if (state.phase === 'DECISION') {
+                        e.preventDefault();
+                        revealClock();
+                    }
+                    return;
+                }
+
+                if ((e.key === 'Enter' || e.key === 'n' || e.key === 'N') && !e.repeat) {
+                    if (state.phase === 'REVEALED') {
+                        e.preventDefault();
+                        nextRound();
+                    }
+                }
+            });
+
+            if (el.primarySpaceBtn) {
+                el.primarySpaceBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    handleSpaceAction();
+                });
+            }
+
+            if (el.continueTimerBtn) {
+                el.continueTimerBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    if (state.phase === 'DECISION') startTimer();
+                });
+            }
+
+            if (el.revealBtn) {
+                el.revealBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    revealClock();
+                });
+            }
+
+            if (el.nextRoundBtn) {
+                el.nextRoundBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    nextRound();
+                });
+            }
+
+            if (el.targetTimeInput) {
+                el.targetTimeInput.addEventListener('change', () => {
+                    sanitizeTargetTime(true);
+                    render();
+                });
+                el.targetTimeInput.addEventListener('input', () => {
+                    const val = parseFloat(el.targetTimeInput.value);
+                    if (!isNaN(val) && val >= 0.5 && val <= 60) {
+                        state.targetSeconds = val;
+                        state.baseTargetSeconds = val;
+                        if (el.subStatusText) {
+                            el.subStatusText.innerHTML = `Target: <span class="text-white font-mono font-bold">${val.toFixed(3)}s</span>`;
+                        }
+                    }
+                });
+            }
+
+            if (el.namePlayerA) el.namePlayerA.addEventListener('input', () => render());
+            if (el.namePlayerB) el.namePlayerB.addEventListener('input', () => render());
+
+            if (el.themeBtn) {
+                el.themeBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+                    render();
+                });
+            }
+
+            if (el.muteBtn) {
+                el.muteBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    sfx.muted = !sfx.muted;
+                    if (el.soundOnIcon) el.soundOnIcon.classList.toggle('hidden', sfx.muted);
+                    if (el.soundOffIcon) el.soundOffIcon.classList.toggle('hidden', !sfx.muted);
+                });
+            }
+
+            if (el.resetBtn && el.resetModal) {
+                el.resetBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    el.resetModal.classList.remove('hidden');
+                });
+            }
+            if (el.cancelResetBtn && el.resetModal) {
+                el.cancelResetBtn.addEventListener('click', () => {
+                    el.resetModal.classList.add('hidden');
+                });
+            }
+            if (el.confirmResetBtn) {
+                el.confirmResetBtn.addEventListener('click', () => {
+                    resetEntireGame();
+                });
+            }
+
+            if (el.rulesToggleBtn && el.rulesContent && el.rulesChevron) {
+                el.rulesToggleBtn.addEventListener('click', (e) => {
+                    e.currentTarget.blur();
+                    const isHidden = el.rulesContent.classList.toggle('hidden');
+                    el.rulesToggleBtn.setAttribute('aria-expanded', String(!isHidden));
+                    el.rulesChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+                });
+            }
+
+            // Ensure keyboard shortcuts work immediately on load and click
+            window.addEventListener('pointerdown', (e) => {
+                const tag = e.target ? e.target.tagName : '';
+                if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+                    window.focus();
+                }
+            });
+
+            window.focus();
+            initTheme();
+            render();
+        })();
+    </script>
+</body>
+</html>
