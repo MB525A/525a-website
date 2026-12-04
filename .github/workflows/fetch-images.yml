@@ -1,0 +1,220 @@
+name: Fetch Random Images (Generic)
+
+on:
+  workflow_dispatch:
+    inputs:
+      query_or_url:
+        description: 'Enter a keyword (e.g. "sunset") OR any website URL (e.g. "https://example.com/galleries/")'
+        required: true
+        type: string
+        default: 'nature photography'
+      follow_links:
+        description: 'If URL is a gallery list page, crawl up to 10 linked pages on the same site'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Fetch image URLs
+        env:
+          INPUT_TARGET: ${{ inputs.query_or_url }}
+          FOLLOW_LINKS: ${{ inputs.follow_links }}
+        run: |
+          python3 - << 'EOF'
+          import datetime
+          import html as html_lib
+          import json
+          import os
+          import random
+          import re
+          import time
+          import urllib.parse
+          import urllib.request
+
+          UA = (
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+              "AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/131.0.0.0 Safari/537.36"
+          )
+
+          target = (os.environ.get("INPUT_TARGET") or "").strip()
+          follow_links = (os.environ.get("FOLLOW_LINKS") or "true").lower() == "true"
+
+          def fetch_text(url, referer="", cookie=""):
+              headers = {
+                  "User-Agent": UA,
+                  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                  "Accept-Language": "en-US,en;q=0.9",
+              }
+              if referer:
+                  headers["Referer"] = referer
+              if cookie:
+                  headers["Cookie"] = cookie
+              req = urllib.request.Request(url, headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      return resp.read().decode("utf-8", errors="ignore")
+              except Exception as e:
+                  print(f"WARN: failed {url}: {e}")
+                  return ""
+
+          def is_good_img(url):
+              low = url.lower()
+              if not re.search(r'\.(jpe?g|webp|png)(\?.*)?$', low):
+                  return False
+              skip = (
+                  "logo", "avatar", "icon", "favicon", "banner", "sprite",
+                  "spinner", "loader", "gravatar", "emoji", "/ads/",
+                  "150x150", "100x100", "75x75", "50x50", "32x32",
+              )
+              return not any(s in low for s in skip)
+
+          def normalize_img(raw, base_url):
+              raw = html_lib.unescape(raw).strip()
+              if not raw or raw.startswith("data:"):
+                  return ""
+              full = urllib.parse.urljoin(base_url, raw)
+              if "/wp-content/uploads/" in full:
+                  full = re.sub(r'-\d{2,3}x\d{2,3}(?=\.(?:jpe?g|webp|png)$)', '', full, flags=re.I)
+              return full
+
+          def extract_images_from_html(page_html, base_url):
+              found = set()
+              patterns = [
+                  r'(?:src|data-src|data-lazy-src|data-original|href)=["\']([^"\']+\.(?:jpe?g|webp|png)(?:\?[^"\']*)?)["\']',
+                  r'https?://[^"\'\s<>()]+\.(?:jpe?g|webp|png)',
+              ]
+              for pat in patterns:
+                  for m in re.findall(pat, page_html, re.I):
+                      u = normalize_img(m, base_url)
+                      if u and is_good_img(u):
+                          found.add(u)
+              return found
+
+          def scrape_website(url):
+              parsed = urllib.parse.urlparse(url)
+              origin = f"{parsed.scheme}://{parsed.netloc}"
+              page_html = fetch_text(url, referer=origin + "/")
+              if not page_html:
+                  return []
+
+              images = extract_images_from_html(page_html, url)
+
+              if follow_links:
+                  links = set()
+                  for href in re.findall(r'href=["\']([^"\']+)["\']', page_html, re.I):
+                      full = urllib.parse.urljoin(url, html_lib.unescape(href)).split("#")[0]
+                      p = urllib.parse.urlparse(full)
+                      if p.netloc != parsed.netloc or full == url:
+                          continue
+                      low = full.lower()
+                      if any(x in low for x in (
+                          "/wp-", "/tag/", "/author/", "/login", "/register",
+                          "/contact", "/about", "/privacy", "/terms", "/dmca",
+                          ".css", ".js", ".xml", ".pdf", ".zip", ".mp4",
+                      )):
+                          continue
+                      if len(p.path.strip("/")) > 2:
+                          links.add(full)
+
+                  sub_pages = random.sample(list(links), min(10, len(links)))
+                  deep_images = set()
+                  for sub in sub_pages:
+                      sub_html = fetch_text(sub, referer=url)
+                      if sub_html:
+                          deep_images.update(extract_images_from_html(sub_html, sub))
+                      time.sleep(0.5)
+
+                  if len(deep_images) >= 8:
+                      images = deep_images
+                  else:
+                      images.update(deep_images)
+
+              return list(images)
+
+          def search_keyword(query):
+              urls = []
+              seen = set()
+
+              # 1. Google Images (safe=off)
+              g_url = (
+                  "https://www.google.com/search?q=" + urllib.parse.quote(query)
+                  + "&tbm=isch&safe=off&hl=en&gl=us&igu=1"
+              )
+              g_html = fetch_text(
+                  g_url,
+                  cookie="CONSENT=PENDING+987; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiAo_CmBg",
+              )
+              blocked = ("gstatic.com", "google.com", "googleusercontent.com", "ggpht.com")
+              for raw_u, h, w in re.findall(r'\["(https?://[^"\\]+)",\s*(\d+),\s*(\d+)\]', g_html):
+                  if int(h) < 200 or int(w) < 200:
+                      continue
+                  clean = raw_u.encode("utf-8").decode("unicode_escape")
+                  low = clean.lower()
+                  if any(b in low for b in blocked) or low.endswith(".svg"):
+                      continue
+                  if clean not in seen:
+                      seen.add(clean)
+                      urls.append(clean)
+
+              # 2. Bing Images (adlt=off) fallback
+              if len(urls) < 10:
+                  b_url = (
+                      "https://www.bing.com/images/async?q=" + urllib.parse.quote(query)
+                      + "&first=1&count=60&adlt=off&qft=+filterui:imagesize-large"
+                  )
+                  b_html = fetch_text(
+                      b_url,
+                      referer="https://www.bing.com/images/search?q=" + urllib.parse.quote(query),
+                      cookie="SRCHHPGUSR=ADLT=OFF&NRSLT=50; _EDGE_S=F=1",
+                  )
+                  for m in re.findall(r'murl&quot;:&quot;(https?://[^&]+?)&quot;', b_html, re.I):
+                      clean = html_lib.unescape(m)
+                      if clean not in seen and not clean.lower().endswith(".svg"):
+                          seen.add(clean)
+                          urls.append(clean)
+
+              return urls
+
+          if re.match(r'^https?://', target, re.I):
+              mode = "website"
+              image_list = scrape_website(target)
+          else:
+              mode = "keyword"
+              image_list = search_keyword(target)
+
+          random.shuffle(image_list)
+          image_list = image_list[:200]
+          print(f"[{mode}] Target: {target} -> Collected {len(image_list)} image URLs.")
+
+          if not image_list:
+              print("ERROR: 0 images collected. Existing images.json unchanged.")
+              raise SystemExit(1)
+
+          payload = {
+              "source": target,
+              "mode": mode,
+              "updated": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "count": len(image_list),
+              "images": image_list,
+          }
+          with open("images.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, indent=2)
+          EOF
+
+      - name: Commit images.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add images.json
+          git diff --cached --quiet || git commit -m "Update images.json for: ${{ inputs.query_or_url }}"
+          git push
