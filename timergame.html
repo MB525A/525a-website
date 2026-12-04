@@ -66,6 +66,8 @@
                 radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.07) 0%, transparent 45%);
             min-height: 100vh;
             overflow-x: hidden;
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
             user-select: none;
         }
 
@@ -101,6 +103,9 @@
 
         /* Tactile Arcade Buttons */
         .arcade-btn {
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
+            user-select: none;
             transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s ease, filter 0.15s ease;
         }
 
@@ -1315,6 +1320,7 @@
                 } else if (state.phase === 'RUNNING') {
                     stopTimer();
                 } else if (state.phase === 'REVEALED') {
+                    // 500ms safety delay so accidental double-taps don't skip the result screen
                     if (performance.now() - state.revealedAt > 500) {
                         nextRound();
                     }
@@ -1333,6 +1339,9 @@
                 const stopper = state.lastStopper;
                 const revealer = state.activePlayer;
 
+                // Winner Logic:
+                // At or under target -> last stopper wins +1
+                // Over target        -> revealer wins +1
                 const isSafe = actualMs <= targetMs;
                 const winner = isSafe ? stopper : revealer;
 
@@ -1352,7 +1361,6 @@
             function nextRound() {
                 if (state.phase !== 'REVEALED') return;
 
-                try { runnerAnimator.stop(); } catch (e) {}
                 state.roundNumber += 1;
 
                 if (el.alternateToggle && el.alternateToggle.checked) {
@@ -1362,7 +1370,7 @@
                 }
 
                 if (el.incrementTimeToggle && el.incrementTimeToggle.checked) {
-                    const nextTarget = Math.min(60, Math.round((state.targetSeconds + 1.0) * 100) / 100);
+                    const nextTarget = Math.min(60, Math.round((state.targetSeconds + 1) * 100) / 100);
                     state.targetSeconds = nextTarget;
                     if (el.targetTimeInput) {
                         el.targetTimeInput.value = nextTarget.toFixed(2);
@@ -1387,13 +1395,13 @@
                 state.scores = { A: 0, B: 0 };
                 state.accumulatedMs = 0;
                 state.pushCount = 0;
-
                 state.targetSeconds = state.baseTargetSeconds;
                 if (el.targetTimeInput) {
                     el.targetTimeInput.value = state.baseTargetSeconds.toFixed(2);
                 }
-
-                if (el.resetModal) el.resetModal.classList.add('hidden');
+                if (el.resetModal) {
+                    el.resetModal.classList.add('hidden');
+                }
                 render();
             }
 
@@ -1418,70 +1426,65 @@
                     el.scorePlayerB.textContent = state.scores.B;
                     triggerScorePop(el.scorePlayerB);
                 }
-
                 if (el.roundIndicator) {
                     el.roundIndicator.textContent = `Round ${state.roundNumber}`;
                 }
 
-                if (el.cardPlayerA && el.cardPlayerB && el.badgePlayerA && el.badgePlayerB) {
-                    const isLight = state.theme === 'light';
-                    const inactiveCardBase = isLight
-                        ? 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-white/85 border-2 border-slate-200 p-3 sm:p-4 transition-all duration-300 opacity-80'
-                        : 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-3 sm:p-4 transition-all duration-300 opacity-75';
-
-                    if (isPlayerA) {
-                        el.cardPlayerA.className = isLight
-                            ? 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-white border-2 border-cyan-500 p-3 sm:p-4 transition-all duration-300 shadow-[0_8px_25px_rgba(6,182,212,0.18)]'
-                            : 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-cyan-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(6,182,212,0.22)]';
-                        el.cardPlayerB.className = `${inactiveCardBase} md:order-3`;
-                        el.badgePlayerA.classList.remove('hidden');
-                        el.badgePlayerB.classList.add('hidden');
-                    } else {
-                        el.cardPlayerB.className = isLight
-                            ? 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-white border-2 border-amber-500 p-3 sm:p-4 transition-all duration-300 shadow-[0_8px_25px_rgba(245,158,11,0.18)]'
-                            : 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-amber-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(245,158,11,0.22)]';
-                        el.cardPlayerA.className = inactiveCardBase;
-                        el.badgePlayerB.classList.remove('hidden');
-                        el.badgePlayerA.classList.add('hidden');
-                    }
+                if (isPlayerA) {
+                    if (el.cardPlayerA) el.cardPlayerA.className = 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-cyan-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(6,182,212,0.22)]';
+                    if (el.cardPlayerB) el.cardPlayerB.className = 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-3 sm:p-4 transition-all duration-300 opacity-75';
+                    if (el.badgePlayerA) el.badgePlayerA.classList.remove('hidden');
+                    if (el.badgePlayerB) el.badgePlayerB.classList.add('hidden');
+                } else {
+                    if (el.cardPlayerB) el.cardPlayerB.className = 'col-span-1 md:col-span-4 md:order-3 relative overflow-hidden rounded-2xl bg-studio-900/95 border-2 border-amber-400 p-3 sm:p-4 transition-all duration-300 shadow-[0_0_28px_rgba(245,158,11,0.22)]';
+                    if (el.cardPlayerA) el.cardPlayerA.className = 'col-span-1 md:col-span-4 relative overflow-hidden rounded-2xl bg-studio-900/75 border-2 border-slate-800/90 p-3 sm:p-4 transition-all duration-300 opacity-75';
+                    if (el.badgePlayerB) el.badgePlayerB.classList.remove('hidden');
+                    if (el.badgePlayerA) el.badgePlayerA.classList.add('hidden');
                 }
 
-                // 3. Lock target input during RUNNING & DECISION phases
+                // 3. Lock target input while a round is actively in progress
                 const isRoundLocked = state.phase === 'RUNNING' || state.phase === 'DECISION';
                 if (el.targetTimeInput) el.targetTimeInput.disabled = isRoundLocked;
                 if (el.lockBadge) el.lockBadge.classList.toggle('hidden', !isRoundLocked);
 
                 // 4. Turn Banner Styling
-                if (el.turnBanner && el.turnDot && el.turnText) {
-                    if (state.phase === 'REVEALED' && roundWinner) {
-                        const winnerIsA = roundWinner === 'A';
+                if (state.phase === 'REVEALED' && roundWinner) {
+                    const winnerIsA = roundWinner === 'A';
+                    if (el.turnBanner) {
                         el.turnBanner.className = winnerIsA
                             ? 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-bold text-xs sm:text-base tracking-wide max-w-full'
                             : 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold text-xs sm:text-base tracking-wide max-w-full';
-                        el.turnDot.className = winnerIsA ? 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-cyan-400 shrink-0' : 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 shrink-0';
-                        el.turnText.textContent = `Round ${state.roundNumber} Complete`;
-                    } else {
+                    }
+                    if (el.turnDot) {
+                        el.turnDot.className = winnerIsA
+                            ? 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-cyan-400 shrink-0'
+                            : 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 shrink-0';
+                    }
+                    if (el.turnText) el.turnText.textContent = `Round ${state.roundNumber} Complete`;
+                } else {
+                    if (el.turnBanner) {
                         el.turnBanner.className = isPlayerA
                             ? 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold text-xs sm:text-base tracking-wide max-w-full'
                             : 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold text-xs sm:text-base tracking-wide max-w-full';
+                    }
+                    if (el.turnDot) {
                         el.turnDot.className = isPlayerA
                             ? 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0'
                             : 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0';
-                        el.turnText.textContent = `${activeName}'s Turn`;
                     }
+                    if (el.turnText) el.turnText.textContent = `${activeName}'s Turn`;
                 }
 
                 if (el.subStatusText) {
                     el.subStatusText.innerHTML = `Target: <span class="text-white font-mono font-bold">${targetFormatted}s</span>`;
                 }
 
-                // 5. Hide all center views & action button groups
-                [el.viewReady, el.viewRunning, el.viewDecision, el.viewRevealed].forEach((view) => {
-                    if (view) {
-                        view.classList.add('hidden');
-                        view.classList.remove('flex');
-                    }
-                });
+                // 5. Hide all center views & action button groups first
+                if (el.viewReady) { el.viewReady.classList.add('hidden'); el.viewReady.classList.remove('flex'); }
+                if (el.viewRunning) { el.viewRunning.classList.add('hidden'); el.viewRunning.classList.remove('flex'); }
+                if (el.viewDecision) { el.viewDecision.classList.add('hidden'); el.viewDecision.classList.remove('flex'); }
+                if (el.viewRevealed) { el.viewRevealed.classList.add('hidden'); el.viewRevealed.classList.remove('flex'); }
+
                 if (el.primarySpaceBtn) el.primarySpaceBtn.classList.add('hidden');
                 if (el.decisionButtons) el.decisionButtons.classList.add('hidden');
                 if (el.nextRoundBtn) el.nextRoundBtn.classList.add('hidden');
@@ -1492,29 +1495,21 @@
 
                 // 6. Phase-Specific Rendering
                 if (state.phase === 'READY') {
-                    if (el.viewReady) {
-                        el.viewReady.classList.remove('hidden');
-                        el.viewReady.classList.add('flex');
-                    }
-                    if (el.primarySpaceBtn && el.primaryBtnLabel) {
+                    if (el.viewReady) { el.viewReady.classList.remove('hidden'); el.viewReady.classList.add('flex'); }
+                    if (el.primarySpaceBtn) {
                         el.primarySpaceBtn.className = `arcade-btn w-full h-[56px] px-6 rounded-2xl font-extrabold text-base sm:text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer ${spaceBtnColorClass}`;
-                        el.primaryBtnLabel.textContent = 'START TIMER';
                     }
-                } else if (state.phase === 'RUNNING') {
-                    if (el.viewRunning) {
-                        el.viewRunning.classList.remove('hidden');
-                        el.viewRunning.classList.add('flex');
-                    }
-                    try { runnerAnimator.setPalette(isPlayerA); } catch (e) {}
-                    if (el.primarySpaceBtn && el.primaryBtnLabel) {
+                    if (el.primaryBtnLabel) el.primaryBtnLabel.textContent = 'START TIMER';
+                }
+                else if (state.phase === 'RUNNING') {
+                    if (el.viewRunning) { el.viewRunning.classList.remove('hidden'); el.viewRunning.classList.add('flex'); }
+                    if (el.primarySpaceBtn) {
                         el.primarySpaceBtn.className = `arcade-btn w-full h-[56px] px-6 rounded-2xl font-extrabold text-base sm:text-lg tracking-wide flex items-center justify-center gap-3 cursor-pointer ${spaceBtnColorClass}`;
-                        el.primaryBtnLabel.textContent = 'STOP TIMER';
                     }
-                } else if (state.phase === 'DECISION') {
-                    if (el.viewDecision) {
-                        el.viewDecision.classList.remove('hidden');
-                        el.viewDecision.classList.add('flex');
-                    }
+                    if (el.primaryBtnLabel) el.primaryBtnLabel.textContent = 'STOP TIMER';
+                }
+                else if (state.phase === 'DECISION') {
+                    if (el.viewDecision) { el.viewDecision.classList.remove('hidden'); el.viewDecision.classList.add('flex'); }
                     const stopperName = getPlayerName(state.lastStopper);
                     if (el.segmentBadge) {
                         el.segmentBadge.textContent = state.pushCount === 1 ? '1 push so far' : `${state.pushCount} pushes so far`;
@@ -1526,11 +1521,9 @@
                     if (el.continueTimerBtn) {
                         el.continueTimerBtn.className = `arcade-btn w-full h-[56px] px-5 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2.5 cursor-pointer ${spaceBtnColorClass}`;
                     }
-                } else if (state.phase === 'REVEALED') {
-                    if (el.viewRevealed) {
-                        el.viewRevealed.classList.remove('hidden');
-                        el.viewRevealed.classList.add('flex');
-                    }
+                }
+                else if (state.phase === 'REVEALED') {
+                    if (el.viewRevealed) { el.viewRevealed.classList.remove('hidden'); el.viewRevealed.classList.add('flex'); }
                     if (el.nextRoundBtn) el.nextRoundBtn.classList.remove('hidden');
 
                     const actualSec = state.accumulatedMs / 1000;
@@ -1560,7 +1553,6 @@
                         if (el.winnerBox) el.winnerBox.className = 'w-full rounded-2xl px-4 py-2.5 sm:p-4 bg-rose-500/15 border border-rose-500/40 mb-2.5 sm:mb-3.5';
                         if (el.winnerTag) {
                             el.winnerTag.classList.remove('hidden');
-                            el.winnerTag.className = 'text-[10px] sm:text-xs font-extrabold uppercase tracking-widest text-rose-400 mb-0.5';
                             el.winnerTag.textContent = 'Busted!';
                         }
                         if (el.winnerHeadline) el.winnerHeadline.textContent = `${winnerName} Wins!`;
@@ -1578,30 +1570,58 @@
             }
 
             // ==========================================
-            // 8. EVENT LISTENERS (Keyboard, Mouse & Touch)
+            // 8. EVENT LISTENERS (Zero-Double-Fire Mobile Touch, Mouse & Keyboard)
             // ==========================================
-            function bindInstantTap(buttonEl, actionFn) {
-                if (!buttonEl) return;
-                let lastPointerTrigger = 0;
+            let lastInputWasPointer = false;
 
-                buttonEl.addEventListener('pointerdown', (e) => {
-                    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            window.addEventListener('pointerdown', (e) => {
+                lastInputWasPointer = true;
+                const tag = e.target && e.target.tagName ? e.target.tagName : '';
+                if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'LABEL') {
+                    window.focus();
+                }
+            });
+
+            /**
+             * Binds a gameplay button so 1 physical tap/press = exactly 1 action,
+             * whether tapped rapidly OR held and released, with zero artificial cooldown.
+             */
+            function bindInstantTap(btn, handler) {
+                if (!btn) return;
+
+                btn.addEventListener('pointerdown', (e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    if (!e.isPrimary) return;
                     e.preventDefault();
-                    buttonEl.blur();
-                    lastPointerTrigger = performance.now();
-                    actionFn();
+                    lastInputWasPointer = true;
+                    btn.blur();
+                    handler();
                 });
 
-                // Guarded click fallback for keyboard/assistive tech (never double-fires after pointerdown)
-                buttonEl.addEventListener('click', (e) => {
-                    if (performance.now() - lastPointerTrigger < 400) return;
+                btn.addEventListener('contextmenu', (e) => {
                     e.preventDefault();
-                    buttonEl.blur();
-                    actionFn();
+                });
+
+                // Pure keyboard-accessibility fallback (e.detail === 0 when activated via keyboard)
+                btn.addEventListener('click', (e) => {
+                    if (lastInputWasPointer || e.detail !== 0) {
+                        e.preventDefault();
+                        return;
+                    }
+                    handler();
                 });
             }
 
+            bindInstantTap(el.primarySpaceBtn, () => handleSpaceAction());
+            bindInstantTap(el.continueTimerBtn, () => {
+                if (state.phase === 'DECISION') startTimer();
+            });
+            bindInstantTap(el.revealBtn, () => revealClock());
+            bindInstantTap(el.nextRoundBtn, () => nextRound());
+
             window.addEventListener('keydown', (e) => {
+                lastInputWasPointer = false;
+
                 const tag = document.activeElement ? document.activeElement.tagName : '';
                 if (tag === 'INPUT' || tag === 'TEXTAREA') {
                     if (e.key === 'Enter') {
@@ -1639,25 +1659,6 @@
                 }
             });
 
-            // Auto-focus window on non-input taps so keyboard shortcuts work immediately
-            window.addEventListener('pointerdown', (e) => {
-                const tag = e.target && e.target.tagName ? e.target.tagName : '';
-                if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'LABEL') {
-                    if (document.activeElement && document.activeElement.tagName === 'INPUT') {
-                        document.activeElement.blur();
-                    }
-                    window.focus();
-                }
-            });
-
-            // Instant-response gameplay buttons
-            bindInstantTap(el.primarySpaceBtn, handleSpaceAction);
-            bindInstantTap(el.continueTimerBtn, () => {
-                if (state.phase === 'DECISION') startTimer();
-            });
-            bindInstantTap(el.revealBtn, revealClock);
-            bindInstantTap(el.nextRoundBtn, nextRound);
-
             // Target Time Input Sync
             if (el.targetTimeInput) {
                 el.targetTimeInput.addEventListener('change', () => {
@@ -1685,7 +1686,6 @@
                 el.themeBtn.addEventListener('click', (e) => {
                     e.currentTarget.blur();
                     applyTheme(state.theme === 'dark' ? 'light' : 'dark');
-                    render();
                 });
             }
 
@@ -1718,16 +1718,19 @@
             }
 
             // Collapsible Rules Strip
-            if (el.rulesToggleBtn && el.rulesContent && el.rulesChevron) {
+            if (el.rulesToggleBtn) {
                 el.rulesToggleBtn.addEventListener('click', (e) => {
                     e.currentTarget.blur();
+                    if (!el.rulesContent) return;
                     const isHidden = el.rulesContent.classList.toggle('hidden');
                     el.rulesToggleBtn.setAttribute('aria-expanded', String(!isHidden));
-                    el.rulesChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+                    if (el.rulesChevron) {
+                        el.rulesChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+                    }
                 });
             }
 
-            // Initialize Theme, Focus & Render
+            // Initialize Theme, Render & Focus
             initTheme();
             render();
             window.focus();
